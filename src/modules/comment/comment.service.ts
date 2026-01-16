@@ -1,3 +1,5 @@
+
+import { CommentStatus } from "../../../generated/prisma/enums"
 import { prisma } from "../../lib/prisma"
 
 const createComment = async(payload : {
@@ -27,7 +29,6 @@ const createComment = async(payload : {
 }
 
 const getCommentById = async (commentId : string) =>{
-  console.log('come');
   return await prisma.comment.findUnique({
     where : {
       id : commentId
@@ -43,7 +44,105 @@ const getCommentById = async (commentId : string) =>{
   })
 }
 
+const getCommentByAuthor = async (authorId : string) =>{
+  return await prisma.comment.findMany({
+    where : {
+      authorId
+    },
+    orderBy : {createdAt : "desc"},
+    include : {
+      post : {
+        select : {
+          id : true,
+          title : true 
+        }
+      }
+    }
+  })
+}
+
+const deleteComment = async (commentId : string, authorId : string) => {
+  const commentData = await prisma.comment.findFirst({
+    where : {
+      id : commentId,
+      authorId
+    },
+    select : {
+      id : true
+    }
+  })
+
+  if(!commentData){
+    throw new Error("You are not valid")
+  }
+
+  return await prisma.comment.delete({
+    where :{
+      id : commentData.id
+    }
+  })
+}
+
+const updateComment = async(
+  commentId : string,
+  data : {
+    content : string,
+    status : CommentStatus
+  },
+  authorId : string
+)=>{
+  const commentData = await prisma.comment.findFirst({
+    where : {
+      id : commentId,
+      authorId
+    },
+    select : {
+      id : true
+    }
+  })
+
+  if(!commentData){
+    throw new Error("You are not valid")
+  }
+
+  return prisma.comment.update({
+    where : {
+      id : commentId,
+      authorId
+    },
+    data
+  })
+}
+
+const modarateComment = async(commentId : string, data : {status : CommentStatus}) => {
+  const commentData = await prisma.comment.findUniqueOrThrow({
+    where : {
+      id : commentId
+    },
+    select : {
+      id : true,
+      status : true
+    }
+  })
+
+  if(commentData.status === data.status){
+    throw new Error(`Your provider status ${data.status} is already extist`)
+  }
+
+  return await prisma.comment.update({
+    where :{
+      id : commentId
+    },
+    data
+  })
+}
+
+
 export const commentService = {
   createComment,
-  getCommentById
+  getCommentById,
+  getCommentByAuthor,
+  deleteComment,
+  updateComment,
+  modarateComment
 }
